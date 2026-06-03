@@ -22,7 +22,7 @@ export default function ChatScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { messages, isGenerating, loadedModelId, sendMessage, clearChat } = useLLM();
+  const { messages, isGenerating, loadedModelId, sendMessage, stopGeneration, clearChat } = useLLM();
   const [inputText, setInputText] = useState("");
   const inputRef = useRef<TextInput>(null);
 
@@ -36,9 +36,14 @@ export default function ChatScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   }, [inputText, isGenerating, loadedModelId, sendMessage]);
 
+  const handleStop = useCallback(() => {
+    stopGeneration();
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  }, [stopGeneration]);
+
   const canSend = inputText.trim().length > 0 && !isGenerating && !!loadedModelId;
 
-  const bottomPad = Platform.OS === "web" ? 34 : insets.bottom;
+  const bottomPad = insets.bottom;
   const styles = makeStyles(colors);
 
   return (
@@ -114,11 +119,17 @@ export default function ChatScreen() {
             returnKeyType="default"
           />
           <Pressable
-            onPress={handleSend}
-            disabled={!canSend}
+            onPress={isGenerating ? handleStop : handleSend}
+            disabled={!canSend && !isGenerating}
             style={[
               styles.sendBtn,
-              { backgroundColor: canSend ? colors.primary : colors.secondary },
+              {
+                backgroundColor: isGenerating
+                  ? colors.destructive
+                  : canSend
+                  ? colors.primary
+                  : colors.secondary,
+              },
             ]}
           >
             {isGenerating ? (

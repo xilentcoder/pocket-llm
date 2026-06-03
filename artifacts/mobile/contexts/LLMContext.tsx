@@ -57,6 +57,7 @@ interface LLMContextType {
   isGenerating: boolean;
   isWebViewReady: boolean;
   sendMessage: (content: string) => void;
+  stopGeneration: () => void;
   clearChat: () => void;
 }
 
@@ -83,6 +84,7 @@ const INFERENCE_HTML = `
 <script>
   var pipe = null;
   var loadedModelId = null;
+  var stopRequested = false;
 
   function post(data) {
     if (window.ReactNativeWebView) {
@@ -128,12 +130,16 @@ const INFERENCE_HTML = `
         post({ type: 'GENERATE_ERROR', requestId: requestId, error: 'No model loaded' });
         return;
       }
+      stopRequested = false;
       try {
         var TextStreamer = window._TextStreamer;
         var streamer = new TextStreamer(pipe.tokenizer, {
           skip_prompt: true,
           skip_special_tokens: true,
           callback_function: function(text) {
+            if (stopRequested) {
+              throw new Error('__USER_STOPPED__');
+            }
             post({ type: 'GENERATE_TOKEN', requestId: requestId, token: text });
           }
         });
@@ -147,13 +153,24 @@ const INFERENCE_HTML = `
         });
         post({ type: 'GENERATE_DONE', requestId: requestId });
       } catch(e) {
-        post({ type: 'GENERATE_ERROR', requestId: requestId, error: String(e && e.message ? e.message : e) });
+        var errMsg = String(e && e.message ? e.message : e);
+        if (errMsg.indexOf('__USER_STOPPED__') !== -1) {
+          post({ type: 'GENERATE_STOPPED', requestId: requestId });
+        } else {
+          post({ type: 'GENERATE_ERROR', requestId: requestId, error: errMsg });
+        }
       }
+    }
+
+    if (type === 'STOP') {
+      stopRequested = true;
+      post({ type: 'STOP_ACK', requestId: requestId });
     }
 
     if (type === 'UNLOAD') {
       pipe = null;
       loadedModelId = null;
+      stopRequested = false;
       post({ type: 'UNLOADED', requestId: requestId });
     }
   }
@@ -345,6 +362,11 @@ export function LLMProvider({ children }: { children: React.ReactNode }) {
     [loadedModelId, isGenerating, sendToWebView]
   );
 
+  const stopGeneration = useCallback(() => {
+    if (!isGenerating) return;
+    sendToWebView({ type: "STOP", requestId: nextRequestId() });
+  }, [isGenerating, sendToWebView]);
+
   const clearChat = useCallback(() => {
     setMessages([]);
     streamingIdRef.current = null;
@@ -442,6 +464,21 @@ export function LLMProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      if (type === "GENERATE_STOPPED") {
+        if (requestId === currentGenRequestId.current) {
+          const sid = streamingIdRef.current;
+          if (sid) {
+            setMessages((prev) =>
+              prev.map((m) => (m.id === sid ? { ...m, isStreaming: false } : m))
+            );
+          }
+          streamingIdRef.current = null;
+          streamingContentRef.current = "";
+          setIsGenerating(false);
+        }
+        return;
+      }
+
       if (type === "GENERATE_ERROR") {
         if (requestId === currentGenRequestId.current) {
           const sid = streamingIdRef.current;
@@ -482,6 +519,7 @@ export function LLMProvider({ children }: { children: React.ReactNode }) {
     isGenerating,
     isWebViewReady,
     sendMessage,
+    stopGeneration,
     clearChat,
   };
 
