@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "qoT3E2v8rcYk2HlUfXUWE"
+uri = "file://artifacts/mobile/assets/images/icon.png"
+type = "image"
+title = "pocket llm app icon"
