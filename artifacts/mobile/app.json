@@ -19,7 +19,7 @@
     },
     "android": {
       "package": "com.replit.pocketllm",
-      "permissions": ["android.permission.INTERNET"]
+      "permissions": ["android.permission.INTERNET", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"]
     },
     "web": {
       "favicon": "./assets/images/icon.png"
@@ -32,7 +32,19 @@
         }
       ],
       "expo-font",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-file-system",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "cmake": {
+              "version": "3.22.1"
+            },
+            "extraMavenRepos": []
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

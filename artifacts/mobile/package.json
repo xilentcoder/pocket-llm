@@ -56,6 +56,9 @@
     "zod-validation-error": "^3.4.0"
   },
   "dependencies": {
+    "expo-build-properties": "^56.0.16",
+    "expo-file-system": "^56.0.7",
+    "llama.rn": "^0.12.4",
     "react-native-webview": "^13.16.1"
   }
 }
