@@ -203,9 +203,9 @@ export function LLMProvider({ children }: { children: React.ReactNode }) {
       progressSub = task.addListener(
         "progress",
         (p: DownloadProgress) => {
-          if (p.totalBytesExpectedToWrite > 0) {
+          if (p.totalBytes > 0) {
             setDownloadProgress(
-              Math.round((p.totalBytesWritten / p.totalBytesExpectedToWrite) * 100)
+              Math.round((p.bytesWritten / p.totalBytes) * 100)
             );
           }
         }
