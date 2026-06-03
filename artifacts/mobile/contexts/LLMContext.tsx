@@ -84,7 +84,7 @@ const INFERENCE_HTML = `
 <script>
   var pipe = null;
   var loadedModelId = null;
-  var stopRequested = false;
+  window.stopRequested = false;
 
   function post(data) {
     if (window.ReactNativeWebView) {
@@ -130,14 +130,14 @@ const INFERENCE_HTML = `
         post({ type: 'GENERATE_ERROR', requestId: requestId, error: 'No model loaded' });
         return;
       }
-      stopRequested = false;
+      window.stopRequested = false;
       try {
         var TextStreamer = window._TextStreamer;
         var streamer = new TextStreamer(pipe.tokenizer, {
           skip_prompt: true,
           skip_special_tokens: true,
           callback_function: function(text) {
-            if (stopRequested) {
+            if (window.stopRequested) {
               throw new Error('__USER_STOPPED__');
             }
             post({ type: 'GENERATE_TOKEN', requestId: requestId, token: text });
@@ -163,14 +163,14 @@ const INFERENCE_HTML = `
     }
 
     if (type === 'STOP') {
-      stopRequested = true;
+      window.stopRequested = true;
       post({ type: 'STOP_ACK', requestId: requestId });
     }
 
     if (type === 'UNLOAD') {
       pipe = null;
       loadedModelId = null;
-      stopRequested = false;
+      window.stopRequested = false;
       post({ type: 'UNLOADED', requestId: requestId });
     }
   }
@@ -364,8 +364,19 @@ export function LLMProvider({ children }: { children: React.ReactNode }) {
 
   const stopGeneration = useCallback(() => {
     if (!isGenerating) return;
-    sendToWebView({ type: "STOP", requestId: nextRequestId() });
-  }, [isGenerating, sendToWebView]);
+    // Set the flag directly in WebView global scope — faster than going through handleRNMessage
+    webviewRef.current?.injectJavaScript("window.stopRequested = true; true;");
+    // Immediately finalize state on the RN side so the UI responds instantly
+    const sid = streamingIdRef.current;
+    if (sid) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === sid ? { ...m, isStreaming: false } : m))
+      );
+    }
+    streamingIdRef.current = null;
+    streamingContentRef.current = "";
+    setIsGenerating(false);
+  }, [isGenerating]);
 
   const clearChat = useCallback(() => {
     setMessages([]);
